@@ -24,17 +24,18 @@ async function request(options?: RequestInit) {
   }
 }
 
-function getRevision(response: Response) {
-  const revision = response.headers.get("ETag");
-  if (!revision?.match(/^"\d+"$/)) throw new Error(unavailable);
-  return revision;
+function getRevision(value: unknown): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0)
+    throw new Error(unavailable);
+  return value;
 }
 
 export async function openNetlifySession(): Promise<ScenarioSession> {
   const response = await request();
   if (!response.ok) throw new Error(unavailable);
-  let revision = getRevision(response);
-  const state = revision === '"0"' ? initialState() : parseState(await response.text());
+  const loaded = await response.json();
+  let revision = getRevision(loaded.revision);
+  const state = revision === 0 ? initialState() : parseState(JSON.stringify(loaded.snapshot));
   let previous = serializeForSave(sharedSnapshot(state));
 
   return {
@@ -48,12 +49,12 @@ export async function openNetlifySession(): Promise<ScenarioSession> {
       if (snapshot !== previous) {
         const saved = await request({
           method: "PUT",
-          headers: { "Content-Type": "application/json", "If-Match": revision },
+          headers: { "Content-Type": "application/json", "X-Scenario-Revision": String(revision) },
           body: snapshot,
         });
         if (saved.status === 409) return false;
-        if (saved.status !== 204) throw new Error(unavailable);
-        revision = getRevision(saved);
+        if (!saved.ok) throw new Error(unavailable);
+        revision = getRevision((await saved.json()).revision);
         previous = snapshot;
       }
       try {

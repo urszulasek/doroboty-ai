@@ -14,13 +14,12 @@ it("shares offers and applications while keeping the persona local and rejecting
     });
   };
   vi.stubGlobal("fetch", async (_url: string, options?: RequestInit) => {
-    if (options?.method !== "PUT")
-      return Response.json(snapshot, { headers: { ETag: '"' + revision + '"' } });
-    if (new Headers(options.headers).get("If-Match") !== '"' + revision + '"')
+    if (options?.method !== "PUT") return Response.json({ revision, snapshot });
+    if (new Headers(options.headers).get("X-Scenario-Revision") !== String(revision))
       return new Response(null, { status: 409 });
     writes++;
     snapshot = JSON.parse(String(options.body));
-    return new Response(null, { status: 204, headers: { ETag: '"' + ++revision + '"' } });
+    return Response.json({ revision: ++revision });
   });
 
   try {

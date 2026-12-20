@@ -17,17 +17,18 @@ export default async function (request: Request): Promise<Response> {
     const db = getDatabase();
     if (request.method === "GET") {
       const [row] = await db.sql`SELECT revision, snapshot FROM shared_scenario WHERE id = 1`;
-      return Response.json(row?.snapshot ?? null, {
-        headers: { ...headers, ETag: '"' + (row?.revision ?? 0) + '"' },
-      });
+      return Response.json(
+        { revision: row?.revision ?? 0, snapshot: row?.snapshot ?? null },
+        { headers },
+      );
     }
 
     if (request.headers.get("Origin") !== url.origin)
       return new Response(null, { status: 403, headers });
     if (request.headers.get("Content-Type")?.split(";")[0] !== "application/json")
       return new Response(null, { status: 415, headers });
-    const match = request.headers.get("If-Match")?.match(/^"(0|[1-9]\d*)"$/);
-    const revision = match ? Number(match[1]) : NaN;
+    const match = request.headers.get("X-Scenario-Revision")?.match(/^(0|[1-9]\d*)$/);
+    const revision = match ? Number(match[0]) : NaN;
     if (!Number.isInteger(revision) || revision >= 2_147_483_647)
       return new Response(null, { status: 428, headers });
     if (Number(request.headers.get("Content-Length")) > MAX_IMPORT_BYTES)
@@ -51,10 +52,7 @@ export default async function (request: Request): Promise<Response> {
             revision = revision + 1 WHERE id = 1 AND revision = ${revision} RETURNING revision`;
     const [saved] = rows;
     if (!saved) return new Response(null, { status: 409, headers });
-    return new Response(null, {
-      status: 204,
-      headers: { ...headers, ETag: '"' + saved.revision + '"' },
-    });
+    return Response.json({ revision: saved.revision }, { headers });
   } catch {
     return new Response(null, { status: 503, headers });
   }
