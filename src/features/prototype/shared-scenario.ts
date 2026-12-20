@@ -7,4 +7,4 @@ export function sharedSnapshot(state: State): State {
   return { ...state, activePersonId: null, drafts: [], saved: [] };
 }
 
-export const PUBLIC_SCENARIO_HOST = "doroboty-ai-jz43.netlify.app";
+export const PUBLIC_SCENARIO_HOST = "doroboty-ai-us.netlify.app";
