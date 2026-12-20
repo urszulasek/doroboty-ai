@@ -68,7 +68,7 @@ const employerNav = [
   ["/app/organizacja", "Organizacja", Building2],
 ] as const;
 export function Shell() {
-  const { state, issue, error, clearError } = usePrototype();
+  const { state, issue, error, clearError, mode } = usePrototype();
   const person = currentPerson(state);
   const { pathname } = useLocation();
   const workspace = pathname.startsWith("/app") && person;
@@ -92,6 +92,9 @@ export function Shell() {
   const content = (
     <>
       <>
+        {mode === "netlify" && (
+          <Notice>Wspólny scenariusz testowy. Używaj wyłącznie przykładowych danych.</Notice>
+        )}
         {issue && (
           <Notice>
             {issue}{" "}

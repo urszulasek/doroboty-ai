@@ -101,3 +101,5 @@ Implementation: [configuration/scoring](src/features/prototype/calibration.ts), 
 ## Current implementation limits
 
 The local SQLite endpoint is for teaching exercises on one computer. The prototype has no real login, email, binary upload, real CVs, provider AI, confidential roles, cross-device collaboration, cloud analytics or live experiment measurement. A static URL shares code, not local state; exported JSON contains the entire scenario. Human testing, publishing, CI results and course approval must be verified separately.
+
+The private Netlify test site shares a synthetic scenario between browsers. Persona selection, saved offers and drafts stay in the tab. Refresh to see updates made in another browser.

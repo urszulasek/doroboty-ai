@@ -55,9 +55,10 @@ export function SettingsPage() {
         <p>
           {mode === "sqlite"
             ? "Tryb lokalny zapisuje scenariusz w pliku SQLite na tym komputerze."
-            : "Scenariusz zapisuje się tylko w tej przeglądarce."}{" "}
-          Wysłanie linku innej osobie nie przenosi danych. Eksport pozwala przekazać scenariusz lub
-          zachować kopię przed resetem.
+            : mode === "netlify"
+              ? "Oferty i zgłoszenia są wspólne. Odśwież stronę, aby zobaczyć cudze zmiany. Import i reset wpływają na wszystkich."
+              : "Scenariusz zapisuje się tylko w tej przeglądarce."}{" "}
+          Eksport pozwala zachować kopię przed resetem.
         </p>
         <div className="flex flex-wrap gap-3">
           <Button
@@ -132,9 +133,10 @@ export function PrivacyPage() {
         <p>
           {mode === "sqlite"
             ? "Profile, aplikacje i ustawienia zapisują się w lokalnym pliku SQLite na tym komputerze."
-            : "Profile, aplikacje i ustawienia zapisują się w tej przeglądarce."}{" "}
-          Aplikacja nie wysyła ich do usług zewnętrznych. Plik eksportu zawiera cały scenariusz, w
-          tym notatki.
+            : mode === "netlify"
+              ? "Wspólne dane scenariusza trafiają do bazy testowej i są widoczne dla osób z dostępem do tego projektu. Wybór osoby, zapisane oferty i szkice pozostają w tej karcie."
+              : "Profile, aplikacje i ustawienia zapisują się w tej przeglądarce."}{" "}
+          Plik eksportu zawiera cały scenariusz, w tym notatki.
         </p>
         <p>
           Możesz usunąć zmiany przyciskiem „Resetuj scenariusz” w ustawieniach.

@@ -9,6 +9,8 @@ import {
   type StoragePort,
 } from "./storage";
 import { openSqliteSession, unavailableSqliteSession } from "./sqlite-client";
+import { openNetlifySession, unavailableNetlifySession } from "./netlify-client";
+import { SHARED_SCENARIO_HOST } from "./shared-scenario";
 import { reportDiagnostic } from "./diagnostics";
 
 function browserStorage(): StoragePort | null {
@@ -76,7 +78,7 @@ function useStore(session: ScenarioSession) {
         } catch (e) {
           reportDiagnostic("storage.write_failed");
           setIssue((e as Error).message);
-          if (replace && session.mode === "sqlite") return false;
+          if (replace && session.mode !== "browser") return false;
         }
       }
 
@@ -123,29 +125,35 @@ function BrowserProvider({ children }: { children: ReactNode }) {
   return <ScenarioProvider session={session}>{children}</ScenarioProvider>;
 }
 
-function SqliteProvider({ children }: { children: ReactNode }) {
+function DatabaseProvider({
+  children,
+  netlify = false,
+}: {
+  children: ReactNode;
+  netlify?: boolean;
+}) {
   const [browser] = useState(() => readState(browserStorage()));
   const [session, setSession] = useState<ScenarioSession | null>(null);
   useEffect(() => {
     let active = true;
-    void openSqliteSession(browser)
+    void (netlify ? openNetlifySession() : openSqliteSession(browser))
       .then((loaded) => {
         if (active) setSession(loaded);
       })
       .catch(() => {
         if (!active) return;
         reportDiagnostic("storage.read_failed");
-        setSession(unavailableSqliteSession(browser));
+        setSession(netlify ? unavailableNetlifySession() : unavailableSqliteSession(browser));
       });
     return () => {
       active = false;
     };
-  }, [browser]);
+  }, [browser, netlify]);
   if (!session)
     return (
       <main className="prototype-section">
         <p className="prototype-notice" role="status">
-          Wczytuję scenariusz z SQLite…
+          {netlify ? "Wczytuję wspólny scenariusz…" : "Wczytuję scenariusz z SQLite…"}
         </p>
       </main>
     );
@@ -153,8 +161,10 @@ function SqliteProvider({ children }: { children: ReactNode }) {
 }
 
 export function PrototypeProvider({ children }: { children: ReactNode }) {
+  if (window.location.hostname === SHARED_SCENARIO_HOST)
+    return <DatabaseProvider netlify>{children}</DatabaseProvider>;
   return import.meta.env.DEV && import.meta.env.MODE !== "browser" ? (
-    <SqliteProvider>{children}</SqliteProvider>
+    <DatabaseProvider>{children}</DatabaseProvider>
   ) : (
     <BrowserProvider>{children}</BrowserProvider>
   );

@@ -10,7 +10,7 @@ export type ScenarioSession = Pick<
   ReturnType<typeof readState>,
   "state" | "issue" | "original" | "blocked"
 > & {
-  mode: "sqlite" | "browser";
+  mode: "sqlite" | "browser" | "netlify";
   persist(state: State): Promise<boolean>;
 };
 export function parseState(raw: string): State {
