@@ -1,4 +1,4 @@
-import { initialState, stateSchema, type State } from "./model";
+import { initialState, stateSchema, type State, type Action } from "./model";
 export const STORAGE_KEY = "doroboty.prototype.v1";
 export const LOCAL_SCENARIO_PATH = "/api/local-scenario";
 export const MAX_IMPORT_BYTES = 2_000_000;
@@ -10,8 +10,8 @@ export type ScenarioSession = Pick<
   ReturnType<typeof readState>,
   "state" | "issue" | "original" | "blocked"
 > & {
-  mode: "sqlite" | "browser";
-  persist(state: State): Promise<boolean>;
+  mode: "sqlite" | "browser" | "netlify";
+  persist(state: State, action?: Action): Promise<boolean | State>;
 };
 export function parseState(raw: string): State {
   if (new TextEncoder().encode(raw).length > MAX_IMPORT_BYTES)

@@ -17,7 +17,7 @@ export function downloadText(name: string, text: string, type = "application/jso
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export function SettingsPage() {
-  const { state, reset, importState, original, mode } = usePrototype();
+  const { state, reset, importState, original, mode, canReplaceScenario } = usePrototype();
   const [pending, setPending] = useState<"reset" | "import" | null>(null);
   const [raw, setRaw] = useState("");
   const [error, setError] = useState("");
@@ -55,9 +55,10 @@ export function SettingsPage() {
         <p>
           {mode === "sqlite"
             ? "Tryb lokalny zapisuje scenariusz w pliku SQLite na tym komputerze."
-            : "Scenariusz zapisuje się tylko w tej przeglądarce."}{" "}
-          Wysłanie linku innej osobie nie przenosi danych. Eksport pozwala przekazać scenariusz lub
-          zachować kopię przed resetem.
+            : mode === "netlify"
+              ? "Oferty i zgłoszenia są wspólne. Odśwież stronę, aby zobaczyć cudze zmiany."
+              : "Scenariusz zapisuje się tylko w tej przeglądarce."}{" "}
+          Eksport pozwala zachować kopię danych.
         </p>
         <div className="flex flex-wrap gap-3">
           <Button
@@ -66,16 +67,18 @@ export function SettingsPage() {
           >
             Eksportuj dane
           </Button>
-          <Button variant="outline" render={<label />}>
-            Importuj dane
-            <input
-              className="sr-only"
-              type="file"
-              accept="application/json,.json"
-              aria-label="Importuj plik scenariusza"
-              onChange={readFile}
-            />
-          </Button>
+          {canReplaceScenario && (
+            <Button variant="outline" render={<label />}>
+              Importuj dane
+              <input
+                className="sr-only"
+                type="file"
+                accept="application/json,.json"
+                aria-label="Importuj plik scenariusza"
+                onChange={readFile}
+              />
+            </Button>
+          )}
           {original !== null && (
             <Button
               variant="outline"
@@ -87,9 +90,11 @@ export function SettingsPage() {
             </Button>
           )}
         </div>
-        <Button variant="destructive" onClick={() => setPending("reset")}>
-          Resetuj scenariusz
-        </Button>
+        {canReplaceScenario && (
+          <Button variant="destructive" onClick={() => setPending("reset")}>
+            Resetuj scenariusz
+          </Button>
+        )}
         {error && (
           <p className="error-message" role="alert">
             {error}
@@ -120,7 +125,7 @@ export function SettingsPage() {
   );
 }
 export function PrivacyPage() {
-  const { mode } = usePrototype();
+  const { mode, canReplaceScenario } = usePrototype();
   return (
     <section className="prototype-section max-w-4xl">
       <h1>Prywatność prototypu</h1>
@@ -132,12 +137,15 @@ export function PrivacyPage() {
         <p>
           {mode === "sqlite"
             ? "Profile, aplikacje i ustawienia zapisują się w lokalnym pliku SQLite na tym komputerze."
-            : "Profile, aplikacje i ustawienia zapisują się w tej przeglądarce."}{" "}
-          Aplikacja nie wysyła ich do usług zewnętrznych. Plik eksportu zawiera cały scenariusz, w
-          tym notatki.
+            : mode === "netlify"
+              ? "Wspólne dane scenariusza trafiają do bazy Netlify i są widoczne dla odwiedzających tę wersję. Wybór osoby, zapisane oferty i szkice pozostają w tej karcie."
+              : "Profile, aplikacje i ustawienia zapisują się w tej przeglądarce."}{" "}
+          Plik eksportu zawiera cały scenariusz, w tym notatki.
         </p>
         <p>
-          Możesz usunąć zmiany przyciskiem „Resetuj scenariusz” w ustawieniach.
+          {canReplaceScenario
+            ? "Możesz usunąć zmiany przyciskiem „Resetuj scenariusz” w ustawieniach."
+            : "Import i reset wspólnego scenariusza są wyłączone w publicznym demo."}
           {mode === "browser" &&
             " Możesz też wyczyścić dane tej witryny w przeglądarce. Hosting może prowadzić własne logi dostępu."}
         </p>

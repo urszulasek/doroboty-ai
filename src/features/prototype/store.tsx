@@ -9,6 +9,8 @@ import {
   type StoragePort,
 } from "./storage";
 import { openSqliteSession, unavailableSqliteSession } from "./sqlite-client";
+import { openNetlifySession, unavailableNetlifySession } from "./netlify-client";
+import { PUBLIC_SCENARIO_HOST, SHARED_SCENARIO_HOST } from "./shared-scenario";
 import { reportDiagnostic } from "./diagnostics";
 
 function browserStorage(): StoragePort | null {
@@ -38,6 +40,11 @@ function openBrowserSession(): ScenarioSession {
   };
 }
 
+const publicShared =
+  typeof window !== "undefined" &&
+  window.location.hostname === PUBLIC_SCENARIO_HOST &&
+  import.meta.env.VITE_PUBLIC_SHARED_SCENARIO === "true";
+
 function useStore(session: ScenarioSession) {
   const [state, setState] = useState(session.state);
   const [issue, setIssue] = useState(session.issue);
@@ -46,8 +53,9 @@ function useStore(session: ScenarioSession) {
   const latest = useRef(state);
   const blocked = useRef(session.blocked);
   const pending = useRef<Promise<unknown>>(Promise.resolve());
-  function update(nextState: () => State, replace = false) {
+  function update(nextState: () => State, replace = false, action?: Action) {
     const operation = pending.current.then(async () => {
+      if (replace && publicShared) return false;
       let next: State;
       try {
         next = nextState();
@@ -63,7 +71,9 @@ function useStore(session: ScenarioSession) {
       setError("");
       if (!blocked.current || replace) {
         try {
-          if (await session.persist(next)) {
+          const saved = await session.persist(next, action);
+          if (saved) {
+            if (typeof saved === "object") next = saved;
             blocked.current = false;
             setOriginal(null);
             setIssue("");
@@ -71,12 +81,12 @@ function useStore(session: ScenarioSession) {
             setIssue(
               "Zapis zmienił się w innej karcie lub przeglądarce. Twoje zmiany są tylko w tej karcie. Wyeksportuj je w ustawieniach, a potem odśwież stronę, aby wczytać nowszy zapis.",
             );
-            if (replace) return false;
+            if (replace || publicShared) return false;
           }
         } catch (e) {
           reportDiagnostic("storage.write_failed");
           setIssue((e as Error).message);
-          if (replace && session.mode === "sqlite") return false;
+          if (publicShared || (replace && session.mode !== "browser")) return false;
         }
       }
 
@@ -97,7 +107,8 @@ function useStore(session: ScenarioSession) {
     error,
     original,
     mode: session.mode,
-    run: (action: Action) => update(() => transition(latest.current, action)),
+    canReplaceScenario: !publicShared,
+    run: (action: Action) => update(() => transition(latest.current, action), false, action),
     importState: (raw: string) => update(() => parseState(raw), true),
     clearError: () => setError(""),
     reset: () => update(initialState, true),
@@ -123,29 +134,35 @@ function BrowserProvider({ children }: { children: ReactNode }) {
   return <ScenarioProvider session={session}>{children}</ScenarioProvider>;
 }
 
-function SqliteProvider({ children }: { children: ReactNode }) {
+function DatabaseProvider({
+  children,
+  netlify = false,
+}: {
+  children: ReactNode;
+  netlify?: boolean;
+}) {
   const [browser] = useState(() => readState(browserStorage()));
   const [session, setSession] = useState<ScenarioSession | null>(null);
   useEffect(() => {
     let active = true;
-    void openSqliteSession(browser)
+    void (netlify ? openNetlifySession(publicShared) : openSqliteSession(browser))
       .then((loaded) => {
         if (active) setSession(loaded);
       })
       .catch(() => {
         if (!active) return;
         reportDiagnostic("storage.read_failed");
-        setSession(unavailableSqliteSession(browser));
+        setSession(netlify ? unavailableNetlifySession() : unavailableSqliteSession(browser));
       });
     return () => {
       active = false;
     };
-  }, [browser]);
+  }, [browser, netlify]);
   if (!session)
     return (
       <main className="prototype-section">
         <p className="prototype-notice" role="status">
-          Wczytuję scenariusz z SQLite…
+          {netlify ? "Wczytuję wspólny scenariusz…" : "Wczytuję scenariusz z SQLite…"}
         </p>
       </main>
     );
@@ -153,8 +170,10 @@ function SqliteProvider({ children }: { children: ReactNode }) {
 }
 
 export function PrototypeProvider({ children }: { children: ReactNode }) {
+  if (publicShared || window.location.hostname === SHARED_SCENARIO_HOST)
+    return <DatabaseProvider netlify>{children}</DatabaseProvider>;
   return import.meta.env.DEV && import.meta.env.MODE !== "browser" ? (
-    <SqliteProvider>{children}</SqliteProvider>
+    <DatabaseProvider>{children}</DatabaseProvider>
   ) : (
     <BrowserProvider>{children}</BrowserProvider>
   );

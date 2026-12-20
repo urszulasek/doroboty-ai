@@ -232,7 +232,7 @@ export function SavedPage() {
 }
 export function ApplyPage() {
   const { slug } = useParams();
-  const { state, run } = usePrototype();
+  const { state, run, mode } = usePrototype();
   const person = currentPerson(state)!;
   const navigate = useNavigate();
   const job = publishedJobs(state).find((x) => x.slug === slug);
@@ -466,7 +466,11 @@ export function ApplyPage() {
             >
               {submitted ? "Wysłano aplikację. Otwieramy listę Twoich aplikacji." : message}
             </p>
-            <p className="application-help">Prototyp: aplikacja zostaje w lokalnym scenariuszu.</p>
+            <p className="application-help">
+              {mode === "netlify"
+                ? "Zgłoszenie trafi do wspólnego scenariusza. Używaj danych przykładowych."
+                : "Prototyp: aplikacja zostaje w lokalnym scenariuszu."}
+            </p>
           </div>
         </form>
       </div>
