@@ -146,8 +146,10 @@ export function PrivacyPage() {
         {analyticsEnabled && (
           <p>
             PostHog EU zlicza odwiedzane ekrany i wykonane działania, np. wybór roli i wysłanie
-            aplikacji. Łączy je za pomocą losowego identyfikatora zapisanego w tej przeglądarce.
-            Treść odpowiedzi i nazwy osób są pomijane. Nagrywanie sesji jest wyłączone.
+            aplikacji. Na stronie głównej może też zliczać kliknięcia „Zobacz oferty” i „Jak
+            wybieramy role”. Łączy zdarzenia za pomocą losowego identyfikatora zapisanego w tej
+            przeglądarce. Treść odpowiedzi i nazwy osób są pomijane. Nagrywanie sesji jest
+            wyłączone.
           </p>
         )}
         <p>
