@@ -12,6 +12,7 @@ import { openSqliteSession, unavailableSqliteSession } from "./sqlite-client";
 import { openNetlifySession, unavailableNetlifySession } from "./netlify-client";
 import { PUBLIC_SCENARIO_HOST, SHARED_SCENARIO_HOST } from "./shared-scenario";
 import { reportDiagnostic } from "./diagnostics";
+import { trackAction } from "./analytics";
 
 function browserStorage(): StoragePort | null {
   try {
@@ -56,6 +57,7 @@ function useStore(session: ScenarioSession) {
   function update(nextState: () => State, replace = false, action?: Action) {
     const operation = pending.current.then(async () => {
       if (replace && publicShared) return false;
+      const before = latest.current;
       let next: State;
       try {
         next = nextState();
@@ -74,6 +76,7 @@ function useStore(session: ScenarioSession) {
           const saved = await session.persist(next, action);
           if (saved) {
             if (typeof saved === "object") next = saved;
+            if (action) trackAction(action, before, next);
             blocked.current = false;
             setOriginal(null);
             setIssue("");
