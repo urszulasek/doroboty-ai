@@ -12,7 +12,6 @@ import { openSqliteSession, unavailableSqliteSession } from "./sqlite-client";
 import { openNetlifySession, unavailableNetlifySession } from "./netlify-client";
 import { PUBLIC_SCENARIO_HOST, SHARED_SCENARIO_HOST } from "./shared-scenario";
 import { reportDiagnostic } from "./diagnostics";
-import { usePostHog } from "@posthog/react";
 import { trackAction } from "./analytics";
 
 function browserStorage(): StoragePort | null {
@@ -55,10 +54,10 @@ function useStore(session: ScenarioSession) {
   const latest = useRef(state);
   const blocked = useRef(session.blocked);
   const pending = useRef<Promise<unknown>>(Promise.resolve());
-  const posthog = usePostHog();
   function update(nextState: () => State, replace = false, action?: Action) {
     const operation = pending.current.then(async () => {
       if (replace && publicShared) return false;
+      const before = latest.current;
       let next: State;
       try {
         next = nextState();
@@ -77,6 +76,7 @@ function useStore(session: ScenarioSession) {
           const saved = await session.persist(next, action);
           if (saved) {
             if (typeof saved === "object") next = saved;
+            if (action) trackAction(action, before, next);
             blocked.current = false;
             setOriginal(null);
             setIssue("");
@@ -111,18 +111,7 @@ function useStore(session: ScenarioSession) {
     original,
     mode: session.mode,
     canReplaceScenario: !publicShared,
-    run: async (action: Action) => {
-      const before = latest.current;
-      const applied = await update(() => transition(latest.current, action), false, action);
-      if (applied) {
-        try {
-          trackAction(posthog, action, before);
-        } catch {
-          // analytics must never break the app's own work
-        }
-      }
-      return applied;
-    },
+    run: (action: Action) => update(() => transition(latest.current, action), false, action),
     importState: (raw: string) => update(() => parseState(raw), true),
     clearError: () => setError(""),
     reset: () => update(initialState, true),

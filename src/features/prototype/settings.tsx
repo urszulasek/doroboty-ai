@@ -1,3 +1,4 @@
+import { analyticsEnabled } from "./analytics";
 import { SupportLink } from "./support-link";
 import { useState, type ChangeEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -142,6 +143,13 @@ export function PrivacyPage() {
               : "Profile, aplikacje i ustawienia zapisują się w tej przeglądarce."}{" "}
           Plik eksportu zawiera cały scenariusz, w tym notatki.
         </p>
+        {analyticsEnabled && (
+          <p>
+            PostHog EU zlicza odwiedzane ekrany i wykonane działania, np. wybór roli i wysłanie
+            aplikacji. Łączy je za pomocą losowego identyfikatora zapisanego w tej przeglądarce.
+            Treść odpowiedzi i nazwy osób są pomijane. Nagrywanie sesji jest wyłączone.
+          </p>
+        )}
         <p>
           {canReplaceScenario
             ? "Możesz usunąć zmiany przyciskiem „Resetuj scenariusz” w ustawieniach."

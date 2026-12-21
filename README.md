@@ -28,6 +28,14 @@ Open http://127.0.0.1:3001. Vite opens the local database at `.doroboty/scenario
 
 Select Anna or Marek as a candidate, Karolina or Tomasz as an employer, or the instructor. Publish a job, apply, switch person and record the employer decision. The database keeps one scenario per checkout across reloads and restarts. Settings provide JSON export, import and reset. Use `npm run dev -- --mode browser` to open the browser storage mode, for example to export an earlier save from that same origin. AI and scores simulate prepared scenarios. Use example CVs only.
 
+## Optional PostHog analytics
+
+For project 411563, set `VITE_PUBLIC_POSTHOG_PROJECT_TOKEN` to its **public project token** at build time. The EU ingestion host defaults to `https://eu.i.posthog.com`. A missing token or different host disables measurement.
+
+For Netlify, set the token under **Project configuration → Environment variables** with the **Builds** scope. Select **Deploy Previews** to check the PR and **Production** when ready to collect there. Rebuild the relevant context after changing the value. To try it locally, copy `.env.example` to `.env.local` and restart Vite.
+
+Open the deployed preview in a fresh browser profile, visit the offer list, open an offer and select a candidate. In the project's Activity feed, look for `$pageview` with `screen=/oferty/:slug` and `person_selected` with `person_role=candidate`. Switching personas in the same browser should retain the anonymous distinct ID. A separate fresh browser profile should have a different ID. Filter by the event property `$host` to distinguish the preview from production.
+
 ## Build and verify
 
 ```sh
