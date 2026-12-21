@@ -5,7 +5,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-test("anonymous route visits and persona selections contain only safe analytics properties", async ({
+test("public autocapture respects project settings and private journeys only send safe analytics", async ({
   browser,
 }) => {
   test.setTimeout(60000);
@@ -35,13 +35,23 @@ test("anonymous route visits and persona selections contain only safe analytics 
             distinct_id: string;
             person_role?: string;
             screen?: string;
+            $el_text?: string;
             $process_person_profile: boolean;
           };
         }[] = [];
         const unexpected: string[] = [];
+        const batches: string[] = [];
         await context.route("**/*", async (route) => {
           const url = new URL(route.request().url());
           if (url.origin === origin) return route.continue();
+          if (
+            url.origin === "https://eu-assets.i.posthog.com" &&
+            url.pathname === "/array/phc_offline_fixture/config"
+          ) {
+            return route.fulfill({
+              json: { autocapture_opt_out: visit === 1, sessionRecording: { endpoint: "/s/" } },
+            });
+          }
           if (
             url.origin !== "https://eu.i.posthog.com" ||
             !["/e/", "/i/v0/e/"].includes(url.pathname)
@@ -59,9 +69,7 @@ test("anonymous route visits and persona selections contain only safe analytics 
                     "base64",
                   ).toString()
                 : body.toString();
-          expect(json).not.toMatch(
-            /PRIVATE-FIXTURE|ai-product-manager|candidate-anna|Anna Kowalska|Karolina Wiśniewska/,
-          );
+          batches.push(json);
           const data = JSON.parse(json);
           events.push(...(data.batch ?? (Array.isArray(data) ? data : [data])));
           return route.fulfill({ json: { status: 1 } });
@@ -69,12 +77,30 @@ test("anonymous route visits and persona selections contain only safe analytics 
         const page = await context.newPage();
         const visitRoute = (route: string) =>
           page.goto(origin + "/?utm_source=PRIVATE-FIXTURE#" + route);
+        const settingsLoaded = page.waitForResponse((response) =>
+          response.url().endsWith("/phc_offline_fixture/config"),
+        );
+        await visitRoute("/");
+        await settingsLoaded;
+        // Even a capture attribute on a public control must not reach PostHog.
+        await page.locator(".home-intro").evaluate((intro) => {
+          intro.setAttribute("data-ph-capture-attribute-stage", "PRIVATE-FIXTURE");
+        });
+        await page.getByRole("link", { name: "Zobacz oferty", exact: true }).click();
+        await expect(page).toHaveURL(/#\/oferty$/);
+        await page.goBack();
+        await page.getByRole("link", { name: "Jak wybieramy role", exact: true }).press("Enter");
+        await expect(page).toHaveURL(/#\/metodologia$/);
         await visitRoute("/auth/sign-in");
         await page.getByRole("button", { name: "Wejdź jako Anna Kowalska", exact: true }).click();
         await expect(page).toHaveURL(/#\/app$/);
         await visitRoute("/oferty/ai-product-manager?q=PRIVATE-FIXTURE");
         await page.getByRole("button", { name: "Zapisz ofertę", exact: true }).click();
-        await page.getByRole("link", { name: "Aplikuj", exact: true }).click();
+        // A familiar public label on a private record must still be excluded.
+        await page.getByRole("link", { name: "Aplikuj", exact: true }).evaluate((link) => {
+          link.textContent = "Zobacz oferty";
+        });
+        await page.getByRole("link", { name: "Zobacz oferty", exact: true }).click();
         await page
           .getByLabel("Dlaczego pasujesz do tej roli?")
           .fill("PRIVATE-FIXTURE example application answer.");
@@ -99,6 +125,20 @@ test("anonymous route visits and persona selections contain only safe analytics 
           .map((e) => e.properties.person_role);
         expect(roles).toEqual(["candidate", "employer"]);
         expect(events.filter((e) => e.event === "job_saved")).toHaveLength(1);
+        const clicks = events.filter((e) => e.event === "$autocapture");
+        expect(clicks.map((e) => e.properties.$el_text)).toEqual(
+          visit === 0 ? ["Zobacz oferty", "Jak wybieramy role"] : [],
+        );
+        if (visit === 0) {
+          expect(clicks[0].properties).toMatchObject({
+            $event_type: "click",
+            $elements: [{ tag_name: "a", $el_text: "Zobacz oferty" }],
+            $current_url: origin + "/",
+          });
+        }
+        expect(batches.join("\n")).not.toMatch(
+          /PRIVATE-FIXTURE|ai-product-manager|candidate-anna|Anna Kowalska|Karolina Wiśniewska|\$elements_chain|attr__href/,
+        );
         const pages = events.filter((e) => e.event === "$pageview").map((e) => e.properties.screen);
         expect(pages.filter((screen) => screen === "/oferty/:slug")).toHaveLength(1);
         expect(pages.filter((screen) => screen === "/auth/:mode")).toHaveLength(2);

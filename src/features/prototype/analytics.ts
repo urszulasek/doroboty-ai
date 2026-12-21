@@ -1,4 +1,5 @@
 import posthog from "posthog-js/dist/module.slim.no-external";
+import { AnalyticsExtensions } from "posthog-js/dist/extension-bundles";
 import { currentPerson, type Action, type State } from "./model";
 
 const token = import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim();
@@ -7,9 +8,8 @@ const host = import.meta.env.VITE_PUBLIC_POSTHOG_HOST?.trim() || euHost;
 export const analyticsEnabled = Boolean(token && host === euHost);
 let ready = false;
 
-// Only these properties can leave the browser. The SDK also adds the current URL,
-// referrer and campaign parameters before the before_send hook is called.
-const allowedProperties = [
+// The SDK adds raw URLs, DOM ancestry and campaign parameters before before_send.
+const sdkProperties = [
   "token",
   "distinct_id",
   "$device_id",
@@ -18,6 +18,9 @@ const allowedProperties = [
   "$lib",
   "$lib_version",
   "$process_person_profile",
+];
+const allowedProperties = [
+  ...sdkProperties,
   "screen",
   "person_role",
   "has_calibration",
@@ -38,24 +41,43 @@ export function startAnalytics() {
       persistence_name: "doroboty_visitor_v1_" + token,
       person_profiles: "never",
       opt_out_useragent_filter: import.meta.env.MODE === "test",
-      autocapture: false,
+      extensionClasses: { autocapture: AnalyticsExtensions.autocapture },
+      autocapture: {
+        dom_event_allowlist: ["click"],
+        css_selector_allowlist: [".home-intro a"],
+      },
+      mask_all_element_attributes: true,
+      rageclick: false,
       capture_pageview: false,
       capture_pageleave: false,
       disable_session_recording: true,
       capture_exceptions: false,
       capture_performance: false,
-      advanced_disable_flags: true,
+      advanced_disable_feature_flags: true,
       disable_surveys: true,
       save_referrer: false,
       before_send: (event) => {
-        if (event.event.startsWith("$") && event.event !== "$pageview") return null;
+        const click = event.event === "$autocapture";
+        if (event.event.startsWith("$") && event.event !== "$pageview" && !click) return null;
         const properties = Object.fromEntries(
-          allowedProperties
+          (click ? sdkProperties : allowedProperties)
             .filter((key) => key in event.properties)
             .map((key) => [key, event.properties[key]]),
         );
         properties.$host = window.location.host;
-        if (event.event === "$pageview") {
+        if (click) {
+          const label = event.properties.$el_text;
+          if (
+            event.properties.$event_type !== "click" ||
+            (label !== "Zobacz oferty" && label !== "Jak wybieramy role")
+          )
+            return null;
+          properties.screen = "/";
+          properties.$event_type = "click";
+          properties.$el_text = label;
+          properties.$elements = [{ tag_name: "a", $el_text: label }];
+        }
+        if (event.event === "$pageview" || click) {
           properties.$pathname = properties.screen;
           properties.$current_url = window.location.origin + properties.screen;
         }
