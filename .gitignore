@@ -7,5 +7,7 @@ artifacts/
 .DS_Store
 *.tsbuildinfo
 .env*
+!.env.example
 npm-debug.log*
 /.doroboty/
+.env.local

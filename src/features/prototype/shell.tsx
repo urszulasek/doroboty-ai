@@ -1,5 +1,6 @@
 import { SupportLink } from "./support-link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { usePostHog } from "@posthog/react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import {
   Menu,
@@ -70,6 +71,29 @@ const employerNav = [
 export function Shell() {
   const { state, issue, error, clearError, mode, canReplaceScenario } = usePrototype();
   const person = currentPerson(state);
+  const posthog = usePostHog();
+  const identifiedId = useRef<string | null>(null);
+  // The prototype's "sign in" is choosing a person, so identity follows the active person.
+  // Identify when one becomes active, and reset when switching or when none is active.
+  const personId = person?.id;
+  const personName = person?.name;
+  const personRole = person?.role;
+  const personCompanyId = person && "companyId" in person ? person.companyId : undefined;
+  useEffect(() => {
+    if (!posthog) return;
+    if (personId) {
+      if (identifiedId.current && identifiedId.current !== personId) posthog.reset();
+      posthog.identify(personId, {
+        name: personName,
+        role: personRole,
+        ...(personCompanyId ? { company_id: personCompanyId } : {}),
+      });
+      identifiedId.current = personId;
+    } else if (identifiedId.current) {
+      posthog.reset();
+      identifiedId.current = null;
+    }
+  }, [posthog, personId, personName, personRole, personCompanyId]);
   const { pathname } = useLocation();
   const workspace = pathname.startsWith("/app") && person;
   const [menuAt, setMenuAt] = useState<string | null>(null);
